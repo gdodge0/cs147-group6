@@ -47,14 +47,14 @@ onBeforeUnmount(()=>{clearInterval(timer);chart?.dispose();window.removeEventLis
     </nav>
     <p v-if="error" role="alert" class="error">{{error}}</p>
     <section v-if="page==='Dashboard'" class="panel dashboard-panel">
-      <div class="temperature-summary">
-        <div>
-          <h2>Temperature</h2>
-          <div class="reading">{{data.temp==null?'—':Number(data.temp).toFixed(1)}}<span> °F</span></div>
-        </div>
-        <div class="measurement-meta">
-          <span v-if="data.ts&&now/1000-data.ts>30" class="status stale">Stale</span>
-          <span class="muted">{{data.ts?'Updated '+new Date(data.ts*1000).toLocaleString():'No readings'}}</span>
+      <div class="measurement-grid">
+        <div v-for="metric in [{label:'Temperature',field:'temp',timestamp:'ts',unit:'°F'},{label:'Humidity',field:'humidity',timestamp:'humidity_ts',unit:'% RH'}]" :key="metric.field" class="measurement" :data-metric="metric.field">
+          <h2>{{metric.label}}</h2>
+          <div class="reading">{{data[metric.field]==null?'—':Number(data[metric.field]).toFixed(1)}}<span> {{metric.unit}}</span></div>
+          <div class="measurement-meta">
+            <span v-if="data[metric.timestamp]!=null&&now/1000-data[metric.timestamp]>30" class="status stale">Stale</span>
+            <span class="muted">{{data[metric.timestamp]!=null?'Updated '+new Date(data[metric.timestamp]*1000).toLocaleString():'No readings'}}</span>
+          </div>
         </div>
       </div>
       <div class="chart-section">

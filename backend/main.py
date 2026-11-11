@@ -129,12 +129,13 @@ def dashboard(request:Request,login=Depends(identity),db=Depends(db_session)):
         if not math.isfinite(start+end) or start>=end: raise ValueError()
     except (KeyError,ValueError): fail(422)
     latest=db.scalar(select(Event).where(Event.temp.is_not(None)).order_by(Event.measured.desc(),Event.id.desc()).limit(1))
+    latest_humidity=db.scalar(select(Event).where(Event.humidity.is_not(None)).order_by(Event.measured.desc(),Event.id.desc()).limit(1))
     contact=db.scalar(select(Event.received).order_by(Event.received.desc()).limit(1))
     width=max((end-start)/1000,1)
     bucket=func.floor((Event.measured-start)/width)
     rows=db.execute(select(bucket,func.avg(Event.temp),func.count(Event.temp)).where(Event.measured>=start,Event.measured<end).group_by(bucket).order_by(bucket)).all()
     points=[{'ts':start+i*width,'temp':value,'count':count} for i,value,count in rows]
-    return {'temp':latest.temp if latest else None,'ts':latest.measured if latest else None,'last_contact':contact,'points':points}
+    return {'temp':latest.temp if latest else None,'ts':latest.measured if latest else None,'humidity':latest_humidity.humidity if latest_humidity else None,'humidity_ts':latest_humidity.measured if latest_humidity else None,'last_contact':contact,'points':points}
 class KeyInput(BaseModel):
     label:str=Field(min_length=1,max_length=80)
     value:str|None=None

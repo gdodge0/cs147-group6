@@ -54,3 +54,14 @@ def test_removal_revokes_keys(client):
     assert client.post('/api/v1/sensor',json={},headers={'x-api-key':key}).status_code==401
     client.cookies.set('sid','member')
     assert client.get('/api/session').status_code==401
+
+def test_humidity_latest_independent_of_temperature_and_heartbeats(client):
+    key=client.post('/api/keys',json={'label':'humidity'}).json()['key']
+    headers={'x-api-key':key}
+    endpoint='/api/v1/dashboard?from=0&to=500'
+    assert client.get(endpoint).json()['humidity'] is None
+    for reading in [{'ts':100,'temp':75,'humidity':45}, {'ts':200,'humidity':0}, {'ts':150,'humidity':90}, {'ts':300,'temp':76}, {}]:
+        assert client.post('/api/v1/sensor',json=reading,headers=headers).status_code==200
+    result=client.get(endpoint).json()
+    assert (result['temp'],result['ts'])==(76,300)
+    assert (result['humidity'],result['humidity_ts'])==(0,200)

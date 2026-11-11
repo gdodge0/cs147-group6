@@ -1,0 +1,49 @@
+name: Dashboard checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dashboard
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: dashboard_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U dashboard" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://dashboard:test-only@localhost:5432/dashboard_test
+      SESSION_SECRET: isolated-ci-session-secret
+      API_KEY_SECRET: isolated-ci-key-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - run: alembic upgrade head && alembic check && python -m pytest -q
+        working-directory: backend
+  frontend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - run: docker build -t cs147-dashboard:ci .

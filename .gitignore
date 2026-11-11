@@ -53,3 +53,11 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+.env
+.secrets/
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+frontend/dist/

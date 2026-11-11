@@ -31,3 +31,5 @@ Use the root Dockerfile on Coolify with port 8000 and HTTPS domain `cs147.gdodge
 Before deploying a revision, require successful GitHub checks. Retain the prior image for application rollback; migrations are not automatically reversed. Keep `API_KEY_SECRET` stable or existing sensor keys will stop authenticating.
 
 Configure daily PostgreSQL logical backups to storage outside the deployment server. To restore, stop the application, restore the dump into a fresh private database, update `DATABASE_URL`, and restart the application. Verify sign-in, historical readings, and a new sensor upload before discarding the old database. Back up runtime secrets separately. Never restore a database into the test environment unless it is disposable and sanitized.
+
+For this Coolify installation, leave its generated HTTP health check disabled: the image's Docker `HEALTHCHECK` uses Python and remains active. The generated check otherwise requires curl/wget, which the slim runtime does not include. Provisioning is available through `python scripts/deploy.py`; it creates resources and secrets but does not deploy. Trigger deployment in Coolify only after GitHub checks pass.

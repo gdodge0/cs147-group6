@@ -53,6 +53,14 @@ async def lifespan(app):
     yield
 app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(SessionMiddleware,secret_key=SECRET,https_only=URL.startswith('https'),same_site='lax',max_age=600)
+@app.middleware('http')
+async def private_responses(request,call_next):
+    response=await call_next(request)
+    if request.url.path.startswith('/api/'):
+        response.headers['Cache-Control']='no-store'
+    response.headers['X-Content-Type-Options']='nosniff'
+    response.headers['Referrer-Policy']='same-origin'
+    return response
 oauth=OAuth()
 oauth.register('google',client_id=os.getenv('GOOGLE_CLIENT_ID'),client_secret=os.getenv('GOOGLE_CLIENT_SECRET'),server_metadata_url='https://accounts.google.com/.well-known/openid-configuration',client_kwargs={'scope':'openid email'})
 def digest(value): return hmac.new(PEPPER.encode(),value.encode(),hashlib.sha256).hexdigest()

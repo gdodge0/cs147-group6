@@ -8,7 +8,7 @@ const char* WIFI_SSID = "YOUR_WIFI_NAME";
 const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";
 
 const char* API_URL = "https://cs147.gdodge.dev/api/v1/sensor";
-const char* API_KEY = "$oixf3NGklwcd!bibeALL5j$4CE@ub!@#mjHVBHl7%m85QGIi06OGYO9GTLbVAgK";
+const char* API_KEY = "";
 
 Adafruit_BMP280 bmp(&Wire);
 uint32_t lastSendMs = 0;

@@ -20,6 +20,17 @@ Every field is optional and nullable, including each modifier. `{}` is a heartbe
 
 Responses: 200 committed, 401 invalid key, 422 invalid payload, 5xx server failure. Firmware should retry transient failures, not repeatedly retry invalid payloads. Keys authorize ingestion only.
 
+## ESP32 provisioning
+
+Build and upload the `esp32dev` target from `iot/` with PlatformIO. Open the serial monitor at 115200 baud with LF line endings and local echo disabled. Use these commands for first-time setup and for later credential changes.
+
+1. Enter `PROVISION`.
+2. At each prompt, enter `SSID <value>`, `PASS <value>`, then `KEY <value>`. Replace each placeholder with the actual value, without quotes. Use a secured Wi-Fi network.
+3. Enter `APPLY` to save and reconnect, or `CANCEL` to discard the changes. Two minutes of inactivity also discards an incomplete update.
+4. Enter `STATUS` to check provisioning and Wi-Fi. `Sensor POST result: 200` confirms a reading reached the API.
+
+The device keeps credentials in ESP32 NVS across restarts. This firmware does not encrypt NVS at rest. HTTPS verifies the dashboard hostname and certificate chain against GTS Root R4. The bundled Arduino core has certificate date checks disabled. If the dashboard changes certificate authorities, verify its TLS chain and update the firmware trust anchor before uploading a replacement build.
+
 ## Checks
 
 `cd backend && python -m pytest -q` uses a disposable SQLite file by default. Set `DATABASE_URL` only to a disposable test database: tests erase its tables. GitHub CI runs tests against PostgreSQL 17, checks migrations, builds Vue with TypeScript checks, and builds the production Docker image.

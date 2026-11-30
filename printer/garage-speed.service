@@ -1,0 +1,21 @@
+[Unit]
+Description=Garage temperature print speed control
+After=network-online.target moonraker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/garage-speed/garage_speed.py
+EnvironmentFile=/etc/garage-speed.env
+DynamicUser=yes
+StateDirectory=garage-speed
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

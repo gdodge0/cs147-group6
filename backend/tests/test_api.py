@@ -89,3 +89,30 @@ def test_concurrent_replay_and_lost_ack(client):
         assert db.query(Event).count() == 2
     result = client.get('/api/v1/dashboard?from=0&to=200').json()
     assert (result['temp'], result['humidity'], result['points'][0]['count']) == (75, 0, 1)
+
+
+def test_garage_temperature_reader(client, monkeypatch):
+    endpoint = '/api/v1/garage/temperature'
+    reader = {'Authorization': 'Bearer test-reader-only'}
+    monkeypatch.delenv('GARAGE_READ_TOKEN', raising=False)
+    assert client.get(endpoint, headers=reader).status_code == 503
+    monkeypatch.setenv('GARAGE_READ_TOKEN', 'test-reader-only')
+    key = client.post('/api/keys', json={'label': 'test-device'}).json()['key']
+    writer = {'x-api-key': key}
+    assert client.get(endpoint).status_code == 401
+    assert client.get(endpoint, headers=writer).status_code == 401
+    assert client.get(endpoint, headers={'Authorization': 'Bearer ' + key}).status_code == 401
+    assert client.post('/api/v1/sensor', json={}, headers=reader).status_code == 401
+    assert client.get(endpoint, headers=reader).status_code == 204
+
+    expected = {'sample_id': '500a6be9bfb4/2/2', 'ts': 120, 'temp': 84}
+    for reading in [expected, dict(expected, sample_id='500a6be9bfb4/1/1', ts=100),
+                    dict(expected, sample_id='500a6be9bfb4/3/1', ts=None),
+                    dict(expected, sample_id='500a6be9bfb4/3/2', ts=int(time.time()) + 3600),
+                    dict(expected, sample_id='500a6be9bfb4/3/3', ts=125, temp=None),
+                    dict(expected, sample_id='123456789abc/1/1', ts=130)]:
+        assert client.post('/api/v1/sensor', json=dict(reading, uptime_s=10), headers=writer).status_code == 200
+    assert client.post('/api/v1/sensor', json={'ts': 140, 'temp': 88}, headers=writer).status_code == 200
+    response = client.get(endpoint, headers=reader)
+    assert response.json() == expected
+    assert response.headers['cache-control'] == 'no-store'

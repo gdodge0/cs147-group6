@@ -39,6 +39,10 @@ The queue claims the empty 1,408 KiB data partition labelled `spiffs` and uses 3
 
 The device keeps credentials in ESP32 NVS across restarts. This firmware does not encrypt NVS at rest. HTTPS verifies the dashboard hostname and certificate chain against GTS Root R4. The bundled Arduino core has certificate date checks disabled. If the dashboard changes certificate authorities, verify its TLS chain and update the firmware trust anchor before uploading a replacement build.
 
+## Printer integration
+
+The printer-host service uses the garage temperature to scale Klipper's print speed from the job's original override at 78 °F to half of that override at 86 °F. [Installation and dry-run instructions](printer/README.md)
+
 ## Checks
 
 `cd backend && python -m pytest -q` uses a disposable SQLite file by default. Set `DATABASE_URL` only to a disposable test database: tests erase its tables. GitHub CI runs tests against PostgreSQL 17, checks migrations, builds Vue with TypeScript checks, and builds the production Docker image.

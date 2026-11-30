@@ -146,6 +146,25 @@ def ingest(body:Reading,response:Response,key=Depends(sensor_key),db=Depends(db_
     if body.sample_id:
         response.headers['X-Sample-Id'] = body.sample_id
     return {'ok': True, 'sample_id': body.sample_id} if body.sample_id else {'ok': True}
+@app.get('/api/v1/garage/temperature')
+def garage_temperature(request: Request, db=Depends(db_session)):
+    token = os.environ.get('GARAGE_READ_TOKEN')
+    if not token:
+        fail(503)
+    scheme, _, supplied = request.headers.get('authorization', '').partition(' ')
+    if scheme.lower() != 'bearer' or not secrets.compare_digest(supplied.encode(), token.encode()):
+        fail(401)
+    latest = db.scalar(
+        select(Event).where(
+            Event.sample_id.startswith('500a6be9bfb4/'),
+            Event.temp.is_not(None),
+            Event.measured <= time.time(),
+        ).order_by(Event.measured.desc(), Event.id.desc()).limit(1)
+    )
+    if latest is None:
+        return Response(status_code=204)
+    return {'sample_id': latest.sample_id, 'ts': latest.measured, 'temp': latest.temp}
+
 @app.get('/api/v1/dashboard')
 def dashboard(request:Request,login=Depends(identity),db=Depends(db_session)):
     try:

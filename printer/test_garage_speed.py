@@ -30,6 +30,7 @@ class SimulatedPrinter:
     def open(self, req, timeout):
         path = urlsplit(req.full_url).path
         if path == "/api/v1/garage/temperature":
+            assert req.get_header("User-agent") == "CS147-Garage-Speed/1.0"
             assert req.get_header("Authorization") == "Bearer reader"
             assert req.get_header("X-api-key") is None
             self.reads += 1

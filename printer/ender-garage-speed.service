@@ -1,0 +1,15 @@
+[Unit]
+Description=Garage temperature speed control for the OctoPrint Ender 3 V3 SE
+
+[Service]
+ExecStart=%h/octoprint/venv/bin/python %h/.local/lib/garage-speed/ender_speed.py
+EnvironmentFile=%h/.config/garage-speed/ender.env
+StateDirectory=ender-garage-speed
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

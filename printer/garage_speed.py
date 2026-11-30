@@ -1,4 +1,4 @@
-"""Control a Klipper print's feed rate from the garage temperature."""
+"""Garage temperature speed control and the Klipper/Moonraker adapter."""
 import json
 import logging
 import math
@@ -15,14 +15,15 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 DEVICE = "500a6be9bfb4"
 MOONRAKER = "http://127.0.0.1:7125"
 DEFAULT_TELEMETRY = "https://cs147.gdodge.dev/api/v1/garage/temperature"
+USER_AGENT = "CS147-Garage-Speed/1.0"
 SAMPLE_PERIOD = 10
 STATUS_PERIOD = 2
 MAX_AGE = 30
 
 
-def target_percent(baseline, temp_f):
+def target_percent(baseline, temp_f, precision=2):
     degrees = min(8.0, max(0.0, temp_f - 78.0))
-    return round(baseline * (1.0 - degrees / 16.0), 2)
+    return round(baseline * (1.0 - degrees / 16.0), precision)
 
 
 def same_speed(a, b):
@@ -42,7 +43,7 @@ class PrinterUnavailable(Exception):
 class Snapshot:
     job: str
     phase: str
-    speed: float  # Klipper's factor converted to percent
+    speed: float  # Feed-rate override in percent
 
 
 class Connections:
@@ -89,7 +90,8 @@ class Connections:
         return Snapshot(identity, phase, speed)
 
     def temperature(self):
-        req = Request(self.telemetry_url, headers={"Authorization": "Bearer " + self.read_token})
+        req = Request(self.telemetry_url, headers={"Authorization": "Bearer " + self.read_token,
+                                                   "User-Agent": USER_AGENT})
         with self.http.open(req, timeout=3) as response:
             if response.status == 204:
                 return None
@@ -116,7 +118,8 @@ class Control:
 
 
 class Controller:
-    def __init__(self, connections, state_file, dry_run):
+    def __init__(self, connections, state_file, dry_run, precision=2):
+        self.precision = precision
         self.io = connections
         self.path = state_file
         self.dry_run = dry_run
@@ -185,7 +188,7 @@ class Controller:
             if (observed.phase == "finished" and s and observed.job == s.job
                     and not s.yielded and same_speed(s.expected, observed.speed)
                     and (self.preview is not None or not same_speed(s.baseline, s.expected))):
-                if not self.adjust(observed, round(s.baseline, 2)):
+                if not self.adjust(observed, round(s.baseline, self.precision)):
                     return
             self.save(None)
             self.preview = None
@@ -217,23 +220,26 @@ class Controller:
                 logging.info("Job %s holding speed pending a fresh garage sample", observed.job)
                 return
             temp, measured = sample
-            target = target_percent(self.state.baseline, temp)
+            target = target_percent(self.state.baseline, temp, self.precision)
             if target > 0:
                 self.adjust(observed, target, measured)
 
 
-def main():
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+def telemetry_connection():
     token = os.environ.get("GARAGE_READ_TOKEN")
     if not token:
         raise SystemExit("Set GARAGE_READ_TOKEN in the service environment")
+    return Connections(os.getenv("TELEMETRY_URL", DEFAULT_TELEMETRY), token,
+                       os.getenv("MOONRAKER_API_KEY"))
+
+
+def run_controller(connections, precision=2):
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     mode = os.environ.get("GARAGE_MODE", "dry-run")
     if mode not in ("dry-run", "live"):
         raise SystemExit("GARAGE_MODE must be dry-run or live")
-    connections = Connections(os.getenv("TELEMETRY_URL", DEFAULT_TELEMETRY), token,
-                              os.getenv("MOONRAKER_API_KEY"))
     state_file = Path(os.getenv("STATE_DIRECTORY", "/var/lib/garage-speed")) / "job.json"
-    controller = Controller(connections, state_file, mode == "dry-run")
+    controller = Controller(connections, state_file, mode == "dry-run", precision)
     logging.info("Garage speed controller started in %s mode", mode)
     while True:
         started = time.monotonic()
@@ -246,4 +252,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_controller(telemetry_connection())

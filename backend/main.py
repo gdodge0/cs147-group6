@@ -2,12 +2,13 @@ import os, secrets, hashlib, hmac, time, math
 from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from typing import Annotated
-from fastapi import FastAPI, Request, HTTPException, Depends
+from fastapi import FastAPI, Request, HTTPException, Response, Depends
 from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from authlib.integrations.starlette_client import OAuth
 from sqlalchemy import create_engine, Column, Integer, String, Float, JSON, select, delete, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Session
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -39,6 +40,8 @@ class Key(Base):
 class Event(Base):
     __tablename__='events'
     id=Column(Integer,primary_key=True)
+    sample_id=Column(String(64),unique=True)
+    uptime_s=Column(Integer)
     received=Column(Float,index=True)
     measured=Column(Float,index=True)
     temp=Column(Float,nullable=True)
@@ -108,6 +111,8 @@ class Settings(BaseModel):
     nozzle_temp_modifier:float|None=None
 class Reading(BaseModel):
     model_config=ConfigDict(extra='forbid',allow_inf_nan=False,strict=True)
+    sample_id:Annotated[str,Field(pattern=r"^[0-9a-f]{12}/[1-9][0-9]{0,9}/[1-9][0-9]{0,9}$")]|None=None
+    uptime_s:Annotated[int,Field(ge=0,le=2147483647)]|None=None
     ts:Annotated[int,Field(ge=0,le=253402300799)]|None=None
     temp:float|None=None
     humidity:Annotated[float,Field(ge=0,le=100)]|None=None
@@ -118,18 +123,37 @@ def sensor_key(request:Request,db=Depends(db_session)):
     if not key: fail(401)
     return key
 @app.post('/api/v1/sensor')
-def ingest(body:Reading,key=Depends(sensor_key),db=Depends(db_session)):
-    now=time.time(); key.last_used=now
-    db.add(Event(received=now,measured=body.ts if body.ts is not None else now,temp=body.temp,humidity=body.humidity,settings=body.suggested_settings.model_dump() if body.suggested_settings else None,key_id=key.id)); db.commit()
-    return {'ok':True}
+def ingest(body:Reading,response:Response,key=Depends(sensor_key),db=Depends(db_session)):
+    if (body.sample_id is None) != (body.uptime_s is None):
+        fail(422)
+    now = time.time()
+    values = dict(temp=body.temp, humidity=body.humidity, uptime_s=body.uptime_s,
+                  settings=body.suggested_settings.model_dump() if body.suggested_settings else None,
+                  measured=body.ts if body.sample_id or body.ts is not None else now)
+    key.last_used = now
+    db.add(Event(received=now, key_id=key.id, sample_id=body.sample_id, **values))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if not body.sample_id:
+            raise
+        previous = db.scalar(select(Event).where(Event.sample_id == body.sample_id))
+        if previous is None:
+            raise
+        if any(getattr(previous, name) != value for name, value in values.items()):
+            fail(409)
+    if body.sample_id:
+        response.headers['X-Sample-Id'] = body.sample_id
+    return {'ok': True, 'sample_id': body.sample_id} if body.sample_id else {'ok': True}
 @app.get('/api/v1/dashboard')
 def dashboard(request:Request,login=Depends(identity),db=Depends(db_session)):
     try:
         start=float(request.query_params['from']); end=float(request.query_params['to'])
         if not math.isfinite(start+end) or start>=end: raise ValueError()
     except (KeyError,ValueError): fail(422)
-    latest=db.scalar(select(Event).where(Event.temp.is_not(None)).order_by(Event.measured.desc(),Event.id.desc()).limit(1))
-    latest_humidity=db.scalar(select(Event).where(Event.humidity.is_not(None)).order_by(Event.measured.desc(),Event.id.desc()).limit(1))
+    latest=db.scalar(select(Event).where(Event.measured.is_not(None),Event.temp.is_not(None)).order_by(Event.measured.desc(),Event.id.desc()).limit(1))
+    latest_humidity=db.scalar(select(Event).where(Event.measured.is_not(None),Event.humidity.is_not(None)).order_by(Event.measured.desc(),Event.id.desc()).limit(1))
     contact=db.scalar(select(Event.received).order_by(Event.received.desc()).limit(1))
     width=max((end-start)/1000,1)
     bucket=func.floor((Event.measured-start)/width)

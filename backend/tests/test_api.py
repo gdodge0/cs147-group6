@@ -65,3 +65,27 @@ def test_humidity_latest_independent_of_temperature_and_heartbeats(client):
     result=client.get(endpoint).json()
     assert (result['temp'],result['ts'])==(76,300)
     assert (result['humidity'],result['humidity_ts'])==(0,200)
+
+
+def test_concurrent_replay_and_lost_ack(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    key = client.post('/api/keys', json={'label': 'queued device'}).json()['key']
+    body = {'sample_id': '0123456789ab/1/1', 'uptime_s': 10, 'ts': 100, 'temp': 75, 'humidity': 0}
+    def post(sample):
+        return client.post('/api/v1/sensor', json=sample, headers={'x-api-key': key})
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        responses = list(pool.map(post, [body] * 4))
+    for response in responses + [post(body)]:
+        assert response.status_code == 200
+        assert response.json() == {'ok': True, 'sample_id': body['sample_id']}
+        assert response.headers['X-Sample-Id'] == body['sample_id']
+    assert post(dict(body, humidity=9)).status_code == 409
+    assert post(dict(body, sample_id='bad')).status_code == 422
+    assert post(dict(body, uptime_s=None)).status_code == 422
+    assert post(dict(body, sample_id='0123456789ab/2/1', ts=None, temp=68)).status_code == 200
+    with Session(engine) as db:
+        assert db.query(Event).count() == 2
+    result = client.get('/api/v1/dashboard?from=0&to=200').json()
+    assert (result['temp'], result['humidity'], result['points'][0]['count']) == (75, 0, 1)

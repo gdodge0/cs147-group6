@@ -92,6 +92,7 @@ ProvisioningEvent handleLine(Credentials& credentials) {
   }
   if (lineLength == 0) return ProvisioningEvent::None;
   if (strcmp(line, "STATUS") == 0) return ProvisioningEvent::Status;
+  if (step == Step::Idle && strcmp(line, "OFFLINE30") == 0) return ProvisioningEvent::Offline;
   if (step != Step::Idle && strcmp(line, "CANCEL") == 0) {
     endProvisioning();
     Serial.println("Provisioning cancelled");

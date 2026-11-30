@@ -9,7 +9,7 @@ struct Credentials {
   char apiKey[257];
 };
 
-enum class ProvisioningEvent { None, Status, Saved };
+enum class ProvisioningEvent { None, Status, Offline, Saved };
 
 bool loadCredentials(Credentials& credentials);
 bool provisioningInProgress();

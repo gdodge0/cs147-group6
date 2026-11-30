@@ -16,9 +16,11 @@ The initial administrator is `gdodge@uci.edu`. Sign-in requires a verified Googl
 {"ts":1794400000,"temp":74.2,"humidity":43.5,"suggested_settings":{"print_speed_modifier":100,"bed_temp_modifier":100,"nozzle_temp_modifier":100}}
 ```
 
-Every field is optional and nullable, including each modifier. `{}` is a heartbeat; a literal JSON `null` is invalid. Temperature is Fahrenheit, humidity is 0–100%, and timestamps are integer Unix seconds. Missing timestamps use receive time. Events are append-only, including retransmissions. Heartbeats preserve the latest temperature.
+Every field is optional and nullable, including each modifier. `{}` is a heartbeat; a literal JSON `null` is invalid. Temperature is Fahrenheit, humidity is 0–100%, and timestamps are integer Unix seconds. Missing timestamps use receive time. Legacy events are append-only, including retransmissions. Heartbeats preserve the latest temperature.
 
 Responses: 200 committed, 401 invalid key, 422 invalid payload, 5xx server failure. Firmware should retry transient failures, not repeatedly retry invalid payloads. Keys authorize ingestion only.
+
+Buffered devices include `sample_id` (12 lowercase hex device digits, boot number, and sample number separated by slashes) and integer `uptime_s`. The API commits a new ID once and returns that ID in the JSON response and the `X-Sample-Id` header. An identical replay returns the same acknowledgment. Reusing an ID with changed data returns 409. For identified samples an absent timestamp means unknown measurement time. Such samples count as device contact and are excluded from time-based readings and charts.
 
 ## ESP32 provisioning
 
@@ -30,6 +32,10 @@ Build and upload the `esp32dev` target from `iot/` with PlatformIO. Open the ser
 2. At each prompt, enter `SSID <value>`, `PASS <value>`, then `KEY <value>`. Replace each placeholder with the actual value, without quotes. Use a secured Wi-Fi network.
 3. Enter `APPLY` to save and reconnect, or `CANCEL` to discard the changes. Two minutes of inactivity also discards an incomplete update.
 4. Enter `STATUS` for a fresh BME280 reading and the provisioning and Wi-Fi status. This works over USB even while Wi-Fi is offline. `Sensor POST result: 200` confirms a reading reached the API.
+
+The device samples every 10 seconds and writes each reading to flash before delivery. `STATUS` reports the boot and sample counters, pending depth, peak depth, failures, overflow and other dropped samples, rejected samples, and last acknowledged ID. Peak and error counters cover the current boot. `OFFLINE30` disconnects Wi-Fi for 30 seconds while sampling continues. Reconnection drains pending samples oldest first. A 401 pauses uploads until provisioning is updated. A 409 or 422 retires the rejected record and reports its ID over USB.
+
+The queue claims the empty 1,408 KiB data partition labelled `spiffs` and uses 32-byte slots. First boot with a nonempty, unrecognized partition reports a storage fault and preserves its contents. Do not upload a filesystem image to this partition. The current boot uses its first synchronized UTC reference (SNTP or the HTTPS health response date) to timestamp queued records consistently. A boot that ended before acquiring a reference retains uptime and sample order.
 
 The device keeps credentials in ESP32 NVS across restarts. This firmware does not encrypt NVS at rest. HTTPS verifies the dashboard hostname and certificate chain against GTS Root R4. The bundled Arduino core has certificate date checks disabled. If the dashboard changes certificate authorities, verify its TLS chain and update the firmware trust anchor before uploading a replacement build.
 

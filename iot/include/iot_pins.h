@@ -18,10 +18,10 @@ namespace IoTPins {
   constexpr uint8_t POT_ADC    = 34;   // potentiometer wiper (ADC1, input-only)
   constexpr uint8_t BUZZER     = 27;
 
-  // Stage 2: I2C bus (BMP280, MPU-6050, ATECC608A)
+  // Stage 2: I2C bus (BME280, MPU-6050, ATECC608A)
   constexpr uint8_t I2C_SDA    = 21;
   constexpr uint8_t I2C_SCL    = 22;
-  constexpr uint8_t BMP280_ADDR    = 0x76;  // SDO to GND (0x77 if SDO to 3V3)
+  constexpr uint8_t BME280_ADDR    = 0x76;  // SDO to GND (0x77 if SDO to 3V3)
   constexpr uint8_t MPU6050_ADDR   = 0x68;  // AD0 to GND
   constexpr uint8_t ATECC608A_ADDR = 0x60;
   constexpr uint8_t MPU6050_INT    = 35;    // optional

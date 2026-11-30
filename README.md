@@ -22,12 +22,14 @@ Responses: 200 committed, 401 invalid key, 422 invalid payload, 5xx server failu
 
 ## ESP32 provisioning
 
+The ESP32 reads temperature (°F) and relative humidity (% RH) from a BME280 on SDA GPIO 21 and SCL GPIO 22. It checks I²C addresses `0x76` and `0x77` and normally reports both measurements every 10 seconds.
+
 Build and upload the `esp32dev` target from `iot/` with PlatformIO. Open the serial monitor at 115200 baud with LF line endings and local echo disabled. Use these commands for first-time setup and for later credential changes.
 
 1. Enter `PROVISION`.
 2. At each prompt, enter `SSID <value>`, `PASS <value>`, then `KEY <value>`. Replace each placeholder with the actual value, without quotes. Use a secured Wi-Fi network.
 3. Enter `APPLY` to save and reconnect, or `CANCEL` to discard the changes. Two minutes of inactivity also discards an incomplete update.
-4. Enter `STATUS` to check provisioning and Wi-Fi. `Sensor POST result: 200` confirms a reading reached the API.
+4. Enter `STATUS` for a fresh BME280 reading and the provisioning and Wi-Fi status. This works over USB even while Wi-Fi is offline. `Sensor POST result: 200` confirms a reading reached the API.
 
 The device keeps credentials in ESP32 NVS across restarts. This firmware does not encrypt NVS at rest. HTTPS verifies the dashboard hostname and certificate chain against GTS Root R4. The bundled Arduino core has certificate date checks disabled. If the dashboard changes certificate authorities, verify its TLS chain and update the firmware trust anchor before uploading a replacement build.
 

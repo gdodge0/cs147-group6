@@ -1,7 +1,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
-#include <Adafruit_BMP280.h>
+#include <Adafruit_BME280.h>
 #include "iot_common.h"
 #include "provisioning.h"
 #include "sensor_ca.h"
@@ -17,12 +17,38 @@ bool configured = false;
 bool needsApiKey = false;
 bool wifiAttempted = false;
 bool sensorReady = false;
-Adafruit_BMP280 bmp(&Wire);
+Adafruit_BME280 bme;
 uint32_t lastWifiAttemptMs = 0;
 uint32_t lastSendMs = 0;
 uint32_t reportIntervalMs = REPORT_INTERVAL_MS;
 
-int sendReading(float tempF) {
+bool beginSensor() {
+  return bme.begin(IoTPins::BME280_ADDR) || bme.begin(0x77);
+}
+
+bool readSensor(float& tempF, float& humidity) {
+  if (!sensorReady) sensorReady = beginSensor();
+  if (!sensorReady) {
+    Serial.println("BME280 unavailable");
+    return false;
+  }
+  const float tempC = bme.readTemperature();
+  if (!isfinite(tempC)) {
+    Serial.println("Bad sensor read");
+    return false;
+  }
+  tempF = tempC * 9.0f / 5.0f + 32.0f;
+  humidity = bme.readHumidity();
+  if (isfinite(humidity) && humidity >= 0 && humidity <= 100) {
+    Serial.printf("BME280 reading: %.2f F, %.2f %% RH\n", tempF, humidity);
+  } else {
+    humidity = NAN;
+    Serial.printf("BME280 reading: %.2f F, humidity unavailable\n", tempF);
+  }
+  return true;
+}
+
+int sendReading(float tempF, float humidity) {
   WiFiClientSecure client;
   client.setCACert(SENSOR_ROOT_CA);
   client.setHandshakeTimeout(5);
@@ -36,14 +62,20 @@ int sendReading(float tempF) {
   http.addHeader("x-api-key", credentials.apiKey);
   http.setUserAgent("ESP32HTTPClient");
 
-  String body = "{\"temp\":" + String(tempF, 2) + ",\"humidity\":null}";
+  String body = "{\"temp\":" + String(tempF, 2);
+  if (isfinite(humidity)) {
+    body += ",\"humidity\":" + String(humidity, 2);
+  }
+  body += "}";
   const int code = http.POST(body);
   http.end();
   return code;
 }
 
 void printStatus() {
-  Serial.printf("Provisioned: %s, Wi-Fi: %s, BMP280: %s, API key rejected: %s\n",
+  float tempF, humidity;
+  readSensor(tempF, humidity);
+  Serial.printf("Provisioned: %s, Wi-Fi: %s, BME280: %s, API key rejected: %s\n",
                 configured ? "yes" : "no",
                 WiFi.status() == WL_CONNECTED ? "connected" : "disconnected",
                 sensorReady ? "ready" : "unavailable",
@@ -60,18 +92,10 @@ void maintainWiFi() {
   }
 }
 
-void reportTemperature() {
-  if (!sensorReady) sensorReady = bmp.begin(0x76) || bmp.begin(0x77);
-  if (!sensorReady) {
-    Serial.println("BMP280 unavailable");
-    return;
-  }
-  const float tempC = bmp.readTemperature();
-  if (!isfinite(tempC)) {
-    Serial.println("Bad sensor read");
-    return;
-  }
-  const int code = sendReading(tempC * 9.0f / 5.0f + 32.0f);
+void reportReading() {
+  float tempF, humidity;
+  if (!readSensor(tempF, humidity)) return;
+  const int code = sendReading(tempF, humidity);
   Serial.printf("Sensor POST result: %d\n", code);
   if (code == HTTP_CODE_UNAUTHORIZED) {
     needsApiKey = true;
@@ -90,7 +114,7 @@ void setup() {
   Serial.setRxBufferSize(512);
   iotStartSerial("Sensor dashboard");
   iotInitI2C();
-  sensorReady = bmp.begin(0x76) || bmp.begin(0x77);
+  sensorReady = beginSensor();
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(false);
@@ -115,7 +139,7 @@ void loop() {
     maintainWiFi();
     if (!needsApiKey && WiFi.status() == WL_CONNECTED &&
         iotEvery(reportIntervalMs, lastSendMs)) {
-      reportTemperature();
+      reportReading();
     }
   }
   delay(5);

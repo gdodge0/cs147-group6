@@ -41,7 +41,7 @@ The device keeps credentials in ESP32 NVS across restarts. This firmware does no
 
 ## Printer integration
 
-The printer-host service adjusts print speed on the Ender 3 V3 SE through OctoPrint. A separate adapter supports Klipper through Moonraker. At 82 °F the service uses the job's original speed override, at 86 °F it uses 75%, and at 90 °F it uses 50%. [Printer setup and operation](printer/README.md)
+The printer-host service adjusts print speed on the Ender 3 V3 SE through OctoPrint. A separate adapter supports Klipper through Moonraker. At 84 °F the service uses the job's original speed override, at 88 °F it uses 75%, and at 92 °F it uses 50%. [Printer setup and operation](printer/README.md)
 
 ## Checks
 

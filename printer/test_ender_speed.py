@@ -48,7 +48,7 @@ class EnderTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "job.json"
         self.server = FakeOctoPrint()
-        self.temp = 86
+        self.temp = 88
         self.ender = Ender(self.server, lambda: (self.temp, time.time()), "/dev/ender", "ender3v3se")
         self.controller = Controller(self.ender, self.path, False, precision=0)
         self.controller.poll()
@@ -63,7 +63,7 @@ class EnderTest(unittest.TestCase):
         job = self.controller.state.job
         self.assertEqual(self.server.speed, 68)
         self.server.connection["state"] = "Paused"
-        self.temp = 90
+        self.temp = 92
         self.controller.poll()
         self.assertEqual(self.server.speed, 68)
         self.server.connection["state"] = "Printing"

@@ -24,7 +24,7 @@ class SimulatedPrinter:
         self.percent = 80
         self.commands = []
         self.reads = 0
-        self.sample = {"temp": 86, "ts": 1000, "sample_id": DEVICE + "/1/1"}
+        self.sample = {"temp": 88, "ts": 1000, "sample_id": DEVICE + "/1/1"}
         self.lose_ack = False
 
     def open(self, req, timeout):
@@ -93,21 +93,21 @@ class GarageSpeedTest(unittest.TestCase):
         self.controller.poll()
 
     def test_curve(self):
-        for temp, percent in [(80, 100), (82, 100), (83.5, 90.62), (84, 87.5),
-                              (86, 75), (88, 62.5), (90, 50), (100, 50)]:
+        for temp, percent in [(80, 100), (84, 100), (85.5, 90.62), (86, 87.5),
+                              (88, 75), (90, 62.5), (92, 50), (100, 50)]:
             with self.subTest(temp=temp):
                 self.assertEqual(target_percent(100, temp), percent)
 
     def test_absolute_targets_cooling_and_completion(self):
         self.start()
         self.controller.poll()
-        self.sample(86)
         self.sample(88)
         self.sample(90)
         self.sample(92)
+        self.sample(94)
+        self.sample(86)
         self.sample(84)
-        self.sample(82)
-        self.sample(88)
+        self.sample(90)
         self.server.phase = "complete"
         self.controller.poll()
         self.controller.poll()
@@ -118,7 +118,7 @@ class GarageSpeedTest(unittest.TestCase):
     def test_pause_resume_cancel_and_repeat_file(self):
         self.start()
         self.server.phase = "paused"
-        self.sample(90)
+        self.sample(92)
         self.assertEqual(self.server.reads, 1)
         self.server.phase = "printing"
         self.controller.poll()
@@ -133,7 +133,7 @@ class GarageSpeedTest(unittest.TestCase):
     def test_freshness_and_telemetry_outage(self):
         self.start()
         self.now += 40
-        self.server.sample["temp"] = 90
+        self.server.sample["temp"] = 92
         self.controller.poll()  # buffered sample over 30 seconds old
         for invalid in [None, dict(self.server.sample, ts=None), dict(self.server.sample, ts=1200),
                         dict(self.server.sample, temp=None), dict(self.server.sample, sample_id="another/1/1")]:
@@ -145,7 +145,7 @@ class GarageSpeedTest(unittest.TestCase):
         with self.assertRaises(URLError):
             self.controller.poll()
         self.now += 10
-        self.server.sample = {"temp": 90, "ts": self.now - 30, "sample_id": DEVICE + "/1/2"}
+        self.server.sample = {"temp": 92, "ts": self.now - 30, "sample_id": DEVICE + "/1/2"}
         self.controller.poll()
         self.assertEqual(self.server.commands, ["M220 S60.00", "M220 S40.00"])
 
@@ -157,7 +157,7 @@ class GarageSpeedTest(unittest.TestCase):
         self.controller = Controller(self.api, self.path, False)
         self.server.percent = 60
         self.server.phase = "printing"
-        self.sample(90)
+        self.sample(92)
         self.server.phase = "cancelled"
         self.controller.poll()
         self.assertEqual(self.server.commands, ["M220 S60.00"])
@@ -165,10 +165,10 @@ class GarageSpeedTest(unittest.TestCase):
     def test_manual_change_during_telemetry_request(self):
         def read_while_operator_adjusts():
             self.server.percent = 55
-            return 87, self.now
+            return 89, self.now
         with patch.object(self.api, "temperature", read_while_operator_adjusts):
             self.start()
-        self.sample(90)
+        self.sample(92)
         self.assertEqual(self.server.commands, [])
 
     def test_resume_same_job_after_lost_ack(self):
@@ -176,25 +176,25 @@ class GarageSpeedTest(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             self.start()
         self.controller = Controller(self.api, self.path, False)
-        self.sample(90)
+        self.sample(92)
         self.assertEqual(self.server.commands, ["M220 S60.00", "M220 S40.00"])
 
     def test_ambiguous_reconnect_or_mid_job_install(self):
         self.start()
         self.server.job_id = "000002"  # same name, different print started while disconnected
         self.controller = Controller(self.api, self.path, False)
-        self.sample(90)
+        self.sample(92)
         self.path.unlink()
         self.controller = Controller(self.api, self.path, False)
-        self.sample(90)
+        self.sample(92)
         self.assertEqual(self.server.commands, ["M220 S60.00"])
 
     def test_dry_run(self):
         self.controller = Controller(self.api, self.path, True)
         with self.assertLogs(level="INFO") as logs:
             self.start()
-            self.sample(86)
-            self.sample(90)
+            self.sample(88)
+            self.sample(92)
             self.server.phase = "complete"
             self.controller.poll()
         cmds = [line.rsplit(" ", 1)[-1] for line in logs.output if "would send M220" in line]

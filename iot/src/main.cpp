@@ -224,6 +224,9 @@ void setup() {
   iotInitI2C();
   sensorReady = beginSensor();
   WiFi.persistent(false);
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+    Serial.printf("Wi-Fi disconnect reason: %u\n", info.wifi_sta_disconnected.reason);
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(false);
 

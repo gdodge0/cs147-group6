@@ -29,7 +29,7 @@ The ESP32 reads temperature (°F) and relative humidity (% RH) from a BME280 on 
 Build and upload the `esp32dev` target from `iot/` with PlatformIO. Open the serial monitor at 115200 baud with LF line endings and local echo disabled. Use these commands for first-time setup and for later credential changes.
 
 1. Enter `PROVISION`.
-2. At each prompt, enter `SSID <value>`, `PASS <value>`, then `KEY <value>`. Replace each placeholder with the actual value, without quotes. Use a secured Wi-Fi network.
+2. At each prompt, enter `SSID <value>`, `PASS <value>`, then `KEY <value>`. Replace each placeholder with the actual value, without quotes. Use a secured Wi-Fi network. When updating Wi-Fi on a provisioned board, enter `KEEPKEY` at the key prompt to reuse its saved API key.
 3. Enter `APPLY` to save and reconnect, or `CANCEL` to discard the changes. Two minutes of inactivity also discards an incomplete update.
 4. Enter `STATUS` for a fresh BME280 reading and the provisioning and Wi-Fi status. This works over USB even while Wi-Fi is offline. `Sensor POST result: 200` confirms a reading reached the API.
 

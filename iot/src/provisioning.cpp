@@ -60,7 +60,7 @@ void printPrompt() {
   switch (step) {
     case Step::Ssid: Serial.println("Enter SSID <value>"); break;
     case Step::Password: Serial.println("Enter PASS <value>"); break;
-    case Step::ApiKey: Serial.println("Enter KEY <value>"); break;
+    case Step::ApiKey: Serial.println("Enter KEY <value> or KEEPKEY to reuse the saved key"); break;
     case Step::Confirm: Serial.println("Enter APPLY to save or CANCEL to discard"); break;
     case Step::Idle: Serial.println("Commands: PROVISION, STATUS"); break;
   }
@@ -116,7 +116,14 @@ ProvisioningEvent handleLine(Credentials& credentials) {
       accepted = acceptField("PASS ", pending.password, validPassword, Step::ApiKey);
       break;
     case Step::ApiKey:
-      accepted = acceptField("KEY ", pending.apiKey, validApiKey, Step::Confirm);
+      if (strcmp(line, "KEEPKEY") == 0 && credentials.version == STORAGE_VERSION &&
+          validApiKey(credentials.apiKey, strnlen(credentials.apiKey, sizeof credentials.apiKey))) {
+        memcpy(pending.apiKey, credentials.apiKey, sizeof pending.apiKey);
+        step = Step::Confirm;
+        accepted = true;
+      } else {
+        accepted = acceptField("KEY ", pending.apiKey, validApiKey, Step::Confirm);
+      }
       break;
     case Step::Confirm:
       if (strcmp(line, "APPLY") == 0) {

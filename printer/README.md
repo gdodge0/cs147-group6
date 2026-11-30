@@ -1,6 +1,6 @@
 # Garage temperature print speed control
 
-A Python service on the printer host reads the garage BME280 every 10 seconds during a print. At 78 °F or cooler the print runs at its initial speed override. The service reduces that override linearly to 75% of baseline at 82 °F and 50% at 86 °F or warmer. An 80% dial setting at job start therefore becomes 60% at 82 °F. Cooling follows the same curve. The Ender 3 V3 SE uses Marlin's integer feed-rate override through OctoPrint. The SV1 uses Klipper through Moonraker. [Ender firmware M220](https://github.com/CrealityOfficial/Ender-3V3-SE/blob/main/Marlin/src/gcode/config/M220.cpp) · [Klipper M220](https://www.klipper3d.org/G-Codes.html#g-code-commands)
+A Python service on the printer host reads the garage BME280 every 10 seconds during a print. At 82 °F or cooler the print runs at its initial speed override. The service reduces that override linearly to 75% of baseline at 86 °F and 50% at 90 °F or warmer. An 80% dial setting at job start therefore becomes 60% at 86 °F. Cooling follows the same curve. The Ender 3 V3 SE uses Marlin's integer feed-rate override through OctoPrint. The SV1 uses Klipper through Moonraker. [Ender firmware M220](https://github.com/CrealityOfficial/Ender-3V3-SE/blob/main/Marlin/src/gcode/config/M220.cpp) · [Klipper M220](https://www.klipper3d.org/G-Codes.html#g-code-commands)
 
 ## Configure the dashboard
 

@@ -19,10 +19,11 @@ USER_AGENT = "CS147-Garage-Speed/1.0"
 SAMPLE_PERIOD = 10
 STATUS_PERIOD = 2
 MAX_AGE = 30
+SLOWDOWN_START_F = 82.0
 
 
 def target_percent(baseline, temp_f, precision=2):
-    degrees = min(8.0, max(0.0, temp_f - 78.0))
+    degrees = min(8.0, max(0.0, temp_f - SLOWDOWN_START_F))
     return round(baseline * (1.0 - degrees / 16.0), precision)
 
 
